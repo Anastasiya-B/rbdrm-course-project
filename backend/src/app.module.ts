@@ -5,6 +5,7 @@ import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
 import { AppController } from './app.controller';
 import { AuthModule } from './auth/auth.module';
 import { validateEnv } from './config/env.schema';
+import { buildEnvFilePaths } from './config/paths';
 import { DatabaseService } from './database.service';
 import { FilesModule } from './files/files.module';
 import { MetricsController } from './observability/metrics.controller';
@@ -25,7 +26,9 @@ import { ProblemDetailsFilter } from './observability/problem-details.filter';
     ConfigModule.forRoot({
       isGlobal: true,
 
-      envFilePath: '.env',
+      // Absolute paths derived from the module location, not from cwd:
+      // backend/.env first, then the repository-root .env.
+      envFilePath: buildEnvFilePaths(),
 
       validate: validateEnv,
     }),

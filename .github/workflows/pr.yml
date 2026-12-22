@@ -55,9 +55,29 @@ jobs:
             origin \
             "${{ github.base_ref }}"
 
+          # The OpenAPI contract moved from openapi/ to backend/openapi/.
+          # Accept either layout on the base branch, but fail loudly when
+          # neither exists so the compatibility gate can never pass silently.
+          BASE_REF="origin/${{ github.base_ref }}"
+
+          if git cat-file -e \
+            "$BASE_REF:backend/openapi/openapi.yaml" 2>/dev/null; then
+            BASE_PATH="backend/openapi/openapi.yaml"
+          elif git cat-file -e \
+            "$BASE_REF:openapi/openapi.yaml" 2>/dev/null; then
+            BASE_PATH="openapi/openapi.yaml"
+          else
+            echo "OpenAPI baseline not found on $BASE_REF" >&2
+            exit 1
+          fi
+
+          echo "OpenAPI baseline path on base branch: $BASE_PATH"
+
           git show \
-            "origin/${{ github.base_ref }}:openapi/openapi.yaml" \
+            "$BASE_REF:$BASE_PATH" \
             > .hw32/openapi-base.yaml
+
+          test -s .hw32/openapi-base.yaml
 
       - name: OpenAPI compatibility
         shell: bash
@@ -66,7 +86,7 @@ jobs:
 
           bash scripts/hw32/contract-gate.sh \
             .hw32/openapi-base.yaml \
-            openapi/openapi.yaml
+            backend/openapi/openapi.yaml
 
       - name: Architecture boundaries
         run: npm run architecture

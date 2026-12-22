@@ -1,8 +1,8 @@
 import { Injectable, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { readFileSync } from 'node:fs';
 import { Pool, PoolClient, QueryResult, QueryResultRow } from 'pg';
 
+import { readDbPasswordFile } from './config/db-password-file';
 import type { Env } from './config/env.schema';
 
 @Injectable()
@@ -22,7 +22,7 @@ export class DatabaseService implements OnModuleDestroy {
 
     const password = url.password
       ? decodeURIComponent(url.password)
-      : readFileSync(passwordFile, 'utf8').trim();
+      : readDbPasswordFile(passwordFile);
 
     this.pool = new Pool({
       host: url.hostname,

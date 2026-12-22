@@ -30,7 +30,7 @@ cleanup() {
 
 trap cleanup EXIT INT TERM
 
-cd "$ROOT"
+cd "$ROOT/backend"
 
 node dist/main.js \
   >"$LOG_FILE" \
@@ -58,7 +58,7 @@ then
   exit 1
 fi
 
-node demo/demo-logs.mjs \
+node "$ROOT/demo/demo-logs.mjs" \
   >"$META_FILE"
 
 sleep 1
