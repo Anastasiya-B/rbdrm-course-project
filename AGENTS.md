@@ -9,7 +9,7 @@ A full-stack Marketplace portfolio application. Sellers publish products, buyers
 ### Repository structure
 
 - `backend/` — NestJS API (workspace `@marketplace/backend`). Source in `src/`, tests in `test/` (`unit`, `integration`, `e2e`, `contract`), OpenAPI spec in `openapi/openapi.yaml`, Pact files in `pacts/`, architecture rules in `dependency-cruiser.config.mjs`.
-- `frontend/` — workspace `@marketplace/frontend`. Currently a placeholder containing only `package.json`.
+- `frontend/` — Next.js workspace `@marketplace/frontend`. Source in `src/app/` (`layout.tsx`, `page.tsx`, `globals.css`), static files in `public/`. Config: `next.config.ts`, `tsconfig.json` (`@/*` → `src/*`), `eslint.config.mjs`, `postcss.config.mjs`, `.prettierrc.json`. Currently a temporary landing page with no API integration.
 - `infra/` — Pulumi project, independent from the workspaces. `infra/base/` and `infra/demo/` are separate Pulumi projects with their own manifests and lockfiles.
 - Root — `package.json` (workspaces and orchestration scripts), `package-lock.json`, `docker-compose.yml`, `docker/`, `k8s/`, `observability/`, `scripts/`, `demo/`, `.github/workflows/` (CI/CD), `README.md`.
 
@@ -17,9 +17,17 @@ A full-stack Marketplace portfolio application. Sellers publish products, buyers
 
 NestJS, TypeScript, PostgreSQL via TypeORM (with PgBouncer), RabbitMQ, Redis (cache, queue, pub/sub), BullMQ, S3-compatible storage (MinIO locally), Socket.IO and SSE, JWT (RS256) auth with RBAC, transactional outbox, Zod, OpenTelemetry, Prometheus metrics, Pino logging. Tests use Jest, Supertest, Testcontainers and Pact. Quality tooling: ESLint, `tsc`, dependency-cruiser, Redocly.
 
+### Installed frontend stack
+
+Next.js (App Router, Turbopack), React, TypeScript (strict), Tailwind CSS 4 (`@tailwindcss/postcss`), ESLint 9 flat config with `eslint-config-next`, Prettier with `prettier-plugin-tailwindcss`. Dependency ranges are declared in `frontend/package.json`; exact resolved versions are recorded in the root `package-lock.json`.
+
+The frontend uses ESLint 9 because `eslint-plugin-react` (via `eslint-config-next`) does not support ESLint 10, while the backend uses ESLint 10; npm keeps them in separate `node_modules` locations (root `eslint` 9, `backend/node_modules/eslint` 10). The backend must not declare `@eslint/js`: it is unused and its hoisted copy would resolve its `eslint` peer to the frontend's ESLint 9 and make `npm ls --all` report errors. Do not "unify" the ESLint versions without verifying plugin support, and re-check `npm ls --all` after dependency changes. TypeScript is shared at the same major version as the backend.
+
+`next.config.ts` sets `agentRules: false` and `experimental.agentUpgrade: false` so `next dev` does not generate a separate `frontend/AGENTS.md`; this root file is the single source of agent rules.
+
 ### Planned frontend stack (NOT installed yet)
 
-Next.js App Router, React, TypeScript (strict), Tailwind CSS, shadcn/ui, TanStack Query, Zustand, React Hook Form, Zod, Vitest, React Testing Library, Playwright. Never describe these as installed or available until they appear in `frontend/package.json`.
+shadcn/ui, TanStack Query, Zustand, React Hook Form, Zod, Vitest, React Testing Library, Playwright. Never describe these as installed or available until they appear in `frontend/package.json`.
 
 ### Workspaces and dependencies
 
@@ -125,7 +133,19 @@ Next.js App Router, React, TypeScript (strict), Tailwind CSS, shadcn/ui, TanStac
 | OpenAPI contract gate | `npm run gate:contract` |
 | Infra type check | `npm run typecheck` inside `infra/` |
 
-All scripts above exist in `package.json` and delegate to the `backend` workspace except `gate:contract` and the infra check. The root also contains many `demo:*`, `up`/`destroy`, `cluster:*` and `image:build` scripts that touch Docker, Kubernetes or cloud resources; see `package.json` and do not run them without need and authorization. The frontend currently has no scripts. Do not assume `dev`, `build`, `test` or `lint` commands for it until they are added.
+All scripts above exist in `package.json` and delegate to the `backend` workspace except `gate:contract` and the infra check. The root also contains many `demo:*`, `up`/`destroy`, `cluster:*` and `image:build` scripts that touch Docker, Kubernetes or cloud resources; see `package.json` and do not run them without need and authorization.
+
+### Frontend commands (run from the repository root)
+
+| Purpose | Command |
+|---|---|
+| Dev server (port 3001) | `npm run dev:frontend` |
+| Build / production server (port 3001) | `npm run build:frontend` / `npm run start:frontend` |
+| Lint | `npm run lint:frontend` |
+| Type check (`next typegen && tsc --noEmit`, includes generated route types) | `npm run typecheck:frontend` |
+| Format / check formatting (`frontend/` only) | `npm run format:frontend` / `npm run format:check:frontend` |
+
+The frontend has no test script yet (Vitest and Playwright are not installed). Backend combined startup with the frontend is not implemented.
 
 ## 11. Security and data protection
 

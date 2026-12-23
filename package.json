@@ -9,6 +9,13 @@
   ],
   "scripts": {
     "dev:backend": "npm run start:dev --workspace=backend --",
+    "dev:frontend": "npm run dev --workspace=frontend --",
+    "build:frontend": "npm run build --workspace=frontend --",
+    "start:frontend": "npm run start --workspace=frontend --",
+    "lint:frontend": "npm run lint --workspace=frontend --",
+    "typecheck:frontend": "npm run typecheck --workspace=frontend --",
+    "format:frontend": "npm run format --workspace=frontend --",
+    "format:check:frontend": "npm run format:check --workspace=frontend --",
     "build": "npm run build --workspace=backend --",
     "start": "npm run start --workspace=backend --",
     "start:dev": "npm run start:dev --workspace=backend --",

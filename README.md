@@ -106,7 +106,7 @@ Controllers validate transport input and invoke guarded operations. Services con
 
 Prerequisites: Git, Node.js 22+, npm, Docker Desktop with Compose, and OpenSSL.
 
-The repository is an npm workspaces monorepo: `backend/` (NestJS API), `frontend/` (placeholder for the future Next.js app), and infrastructure at the root (`docker/`, `infra/` as an independent package, `scripts/`, `demo/`). Use Node.js 22 (`nvm use` reads `.nvmrc`) and run `npm ci` once from the repository root.
+The repository is an npm workspaces monorepo: `backend/` (NestJS API), `frontend/` (Next.js app), and infrastructure at the root (`docker/`, `infra/` as an independent package, `scripts/`, `demo/`). Use Node.js 22 (`nvm use` reads `.nvmrc`) and run `npm ci` once from the repository root.
 
 These instructions require the monorepo layout (a `backend/` directory and a root workspace `package.json`). Clone the repository and check out the branch or commit that contains it; the original course submission on the `course-project` branch predates this layout and uses the old root-level structure.
 
@@ -125,6 +125,13 @@ Workspace commands:
 - Existing script names such as `npm run build`, `npm run test:unit`, `npm run lint` and `npm run migrate` work from the repository root and run in the backend workspace. Extra arguments are forwarded, for example `npm run test:unit -- --testNamePattern=deduplicates`.
 - `npm run dev:backend` starts the API in development mode. Known limitation: the TypeORM `AppDataSource` reads `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD` and `DB_NAME` from `process.env` when the module is imported, before `.env` files are loaded. These variables must already be set in the process environment (for example through the secrets vault or an exported shell environment); `backend/.env` alone is not sufficient.
 - `npm run <script> --workspace=backend` runs a backend script directly. Infrastructure commands (`cluster:*`, `up`, `scan`, `image:build`, `demo:rollout`, ...) are defined at the root.
+
+Frontend (`frontend/`, Next.js App Router, TypeScript strict, Tailwind CSS 4). Dependencies are installed by the root `npm ci`; do not run `npm install` inside `frontend/` without `--workspace`.
+
+- `npm run dev:frontend` starts the dev server at http://localhost:3001 (the API uses port 3000 locally and 3300 in Compose).
+- `npm run build:frontend` then `npm run start:frontend` runs the production build on port 3001.
+- Verify with `npm run typecheck:frontend`, `npm run lint:frontend`, `npm run format:check:frontend` and `npm run build:frontend`; `npm run format:frontend` applies Prettier to `frontend/` only.
+- The page is a temporary landing page; there is no API integration yet. The frontend is not part of the backend Docker image or of Compose.
 
 Environment files: `backend/.env` is loaded first, then the repository-root `.env`; variables already set in the process environment always win. Start from `backend/.env.example`.
 

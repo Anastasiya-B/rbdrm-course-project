@@ -18,3 +18,9 @@ spec.json.npm_token
 
 # Test and tooling output
 coverage/
+
+# Next.js frontend output and caches
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
