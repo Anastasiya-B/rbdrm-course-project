@@ -37,7 +37,7 @@ jobs:
           docker compose up -d --wait pact-broker-db pact-broker
 
       - name: TypeScript check
-        run: npx tsc --noEmit
+        run: npm run typecheck
 
       - name: Run integration tests
         run: env -u CODEX_CI npm run test:integration
@@ -72,7 +72,7 @@ jobs:
             "$PACT_BROKER_URL/pacts/provider/$PACT_PROVIDER/consumer/$PACT_CONSUMER/version/$PACT_CONSUMER_VERSION" \
             -H "Content-Type: application/json" \
             "${AUTH_ARGS[@]}" \
-            --data-binary @pacts/MarketplaceFrontend-MarketplaceAPI.json
+            --data-binary @backend/pacts/MarketplaceFrontend-MarketplaceAPI.json
 
       - name: Verify provider
         run: env -u CODEX_CI npm run verify:provider

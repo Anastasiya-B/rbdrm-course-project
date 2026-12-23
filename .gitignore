@@ -10,3 +10,11 @@ secrets/
 spec.json
 spec.json.npm_token
 .env.compose.local
+
+# Local secrets and environment files at any depth
+.secrets/
+.env.*
+!.env.example
+
+# Test and tooling output
+coverage/

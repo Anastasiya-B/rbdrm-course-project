@@ -27,7 +27,7 @@ cleanup() {
 
 trap cleanup EXIT INT TERM
 
-cd "$ROOT"
+cd "$ROOT/backend"
 
 node dist/main.js \
   >"$LOG_FILE" \
@@ -69,4 +69,4 @@ then
   exit 1
 fi
 
-node demo/demo-trace.mjs
+node "$ROOT/demo/demo-trace.mjs"

@@ -23,13 +23,13 @@ The original HW0 template was not found in the repository or reachable Git histo
 
 | Property | Applicable marketplace requirement | Implementation |
 |---|---|---|
-| Identity | Login is required for protected operations | src/auth and AuthGuard |
+| Identity | Login is required for protected operations | backend/src/auth and AuthGuard |
 | Authorization | Owners and roles control resource access | roles.guard.ts and ownership checks |
 | Inventory | Concurrent orders cannot oversell stock | transactional reservation in orders.service.ts |
 | Money | Payment amount cannot differ from frozen order total | payment.service.ts webhook checks |
 | Idempotency | Repeated checkout does not create another order/effect | idempotency_keys and payment_operations |
 | Async processing | Payment can finish outside the request process | outbox, RabbitMQ, payment worker |
-| File delivery | Private uploads bypass API byte transfer | src/files and src/cdn |
+| File delivery | Private uploads bypass API byte transfer | backend/src/files and backend/src/cdn |
 
 All seven rows are applicable; at least six are implemented and evidenced.
 
@@ -94,11 +94,11 @@ Controllers validate transport input and invoke guarded operations. Services con
 
 | Decision | Reason | Alternative and trade-off | Implementation/history |
 |---|---|---|---|
-| Use PostgreSQL transactions for checkout | Prevent overselling and orphan state | Distributed inventory adds consistency and operations cost | src/orders/orders.service.ts; commits 337b97d and ff123d2 |
-| Add an outbox | Commit business state and event intent together | Direct publish can lose events after commit | src/outbox; commit d59ad72 |
-| Add RabbitMQ worker payment | Keep payment outside request lifecycle | In-process work is lost on restart | src/rabbitmq and src/payments; commit 0cf9311 |
-| Add JWT refresh rotation and RBAC | Bound access and authorize ownership/roles | Long-lived opaque sessions simplify clients but weaken controls | src/auth; commit 68527f5 |
-| Add Redis cross-process events | Deliver worker status to API processes | In-memory events do not cross processes | src/orders/order-events.service.ts; commit 8f0582f |
+| Use PostgreSQL transactions for checkout | Prevent overselling and orphan state | Distributed inventory adds consistency and operations cost | backend/src/orders/orders.service.ts; commits 337b97d and ff123d2 |
+| Add an outbox | Commit business state and event intent together | Direct publish can lose events after commit | backend/src/outbox; commit d59ad72 |
+| Add RabbitMQ worker payment | Keep payment outside request lifecycle | In-process work is lost on restart | backend/src/rabbitmq and backend/src/payments; commit 0cf9311 |
+| Add JWT refresh rotation and RBAC | Bound access and authorize ownership/roles | Long-lived opaque sessions simplify clients but weaken controls | backend/src/auth; commit 68527f5 |
+| Add Redis cross-process events | Deliver worker status to API processes | In-memory events do not cross processes | backend/src/orders/order-events.service.ts; commit 8f0582f |
 | Add Compose health dependencies | Make local startup reproducible | Manual startup is less repeatable | docker-compose.yml; commit b271718 |
 | Add CI contract/security gates | Reject incompatible APIs and unsafe images | Manual review is less reproducible | .github/workflows and fixtures; commit bff3413 |
 
@@ -106,12 +106,29 @@ Controllers validate transport input and invoke guarded operations. Services con
 
 Prerequisites: Git, Node.js 22+, npm, Docker Desktop with Compose, and OpenSSL.
 
-    git clone --branch course-project https://github.com/Anastasiya-B/rbdrm-course-project.git
+The repository is an npm workspaces monorepo: `backend/` (NestJS API), `frontend/` (placeholder for the future Next.js app), and infrastructure at the root (`docker/`, `infra/` as an independent package, `scripts/`, `demo/`). Use Node.js 22 (`nvm use` reads `.nvmrc`) and run `npm ci` once from the repository root.
+
+These instructions require the monorepo layout (a `backend/` directory and a root workspace `package.json`). Clone the repository and check out the branch or commit that contains it; the original course submission on the `course-project` branch predates this layout and uses the old root-level structure.
+
+    git clone https://github.com/Anastasiya-B/rbdrm-course-project.git
     cd rbdrm-course-project
+    git checkout <branch-or-commit-with-the-monorepo-layout>
+    test -f backend/package.json   # fails on the pre-monorepo layout
+    nvm use
     npm ci
     bash scripts/init-local-compose-secrets.sh .env.compose.local
     API_PORT=3300 docker compose --env-file .env.compose.local up -d --build --wait
     API_URL=http://127.0.0.1:3300 npm run smoke:compose
+
+Workspace commands:
+
+- Existing script names such as `npm run build`, `npm run test:unit`, `npm run lint` and `npm run migrate` work from the repository root and run in the backend workspace. Extra arguments are forwarded, for example `npm run test:unit -- --testNamePattern=deduplicates`.
+- `npm run dev:backend` starts the API in development mode. Known limitation: the TypeORM `AppDataSource` reads `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD` and `DB_NAME` from `process.env` when the module is imported, before `.env` files are loaded. These variables must already be set in the process environment (for example through the secrets vault or an exported shell environment); `backend/.env` alone is not sufficient.
+- `npm run <script> --workspace=backend` runs a backend script directly. Infrastructure commands (`cluster:*`, `up`, `scan`, `image:build`, `demo:rollout`, ...) are defined at the root.
+
+Environment files: `backend/.env` is loaded first, then the repository-root `.env`; variables already set in the process environment always win. Start from `backend/.env.example`.
+
+`DB_PASSWORD_FILE` keeps its original repository-root-relative contract: a relative value such as `secrets/db_password` is resolved against the repository root, independent of the working directory. Absolute paths (for example `/run/secrets/db_password` in containers) are used unchanged. A password inside `DB_URL` takes precedence over the file.
 
 The API is port 3300 on the host and 3000 in the container. API_PORT, MINIO_API_PORT, MINIO_CONSOLE_PORT, and PACT_PORT are configurable. Check liveness and readiness with:
 
@@ -122,7 +139,7 @@ Stop safely with docker compose --env-file .env.compose.local stop. Do not use d
 
 ## API
 
-The complete contract is openapi/openapi.yaml. Main endpoints are:
+The complete contract is backend/openapi/openapi.yaml. Main endpoints are:
 
 - POST /auth/login, /auth/refresh, /auth/logout
 - GET/POST /products
@@ -155,11 +172,11 @@ The gate is scripts/hw32/contract-gate.sh. It mounts the repository read-only, u
 | PAYMENT_WEBHOOK_SECRET | Yes | API/worker | HMAC webhook |
 | STORAGE_ENDPOINT, STORAGE_ACCESS_KEY, STORAGE_SECRET_KEY, STORAGE_BUCKET | File flows | API/demo | MinIO/S3-compatible storage |
 
-The env schema is in src/config/env.schema.ts. Missing required variables fail startup and the schema reports variable names. Local keys are generated by scripts/init-local-compose-secrets.sh; rotate.sh is the available local rotation procedure. Real secret values are not tracked or printed.
+The env schema is in backend/src/config/env.schema.ts. Missing required variables fail startup and the schema reports variable names. Local keys are generated by scripts/init-local-compose-secrets.sh; rotate.sh is the available local rotation procedure. Real secret values are not tracked or printed.
 
 ## Database, cache, and files
 
-Migrations are in src/migrations. Initialization and seed are idempotent. Inventory and outbox writes share a transaction.
+Migrations are in backend/src/migrations. Initialization and seed are idempotent. Inventory and outbox writes share a transaction.
 
 Measured query evidence: EXPLAIN ANALYZE BUFFERS used an index scan, 3 shared buffers, and 0.112 ms execution. The N+1 demo measured N=5: 14 to 1 queries and N=10: 25 to 1; optimized count remained 1. PgBouncer reported pool_mode=transaction.
 
@@ -175,7 +192,7 @@ The category names below follow the official OWASP Top 10:2025 list.
 
 | Category | Applicable? | Implemented mitigation and source | Limitation |
 |---|---|---|---|
-| A01 Broken Access Control | Yes | AuthGuard, RolesGuard, owner checks in src/orders and src/files | Full demo matrix is partly deferred |
+| A01 Broken Access Control | Yes | AuthGuard, RolesGuard, owner checks in backend/src/orders and backend/src/files | Full demo matrix is partly deferred |
 | A02 Security Misconfiguration | Yes | env.schema.ts, Compose health checks, non-root image | Deployment configuration still needs external review |
 | A03 Software Supply Chain Failures | Yes | package-lock.json, npm ci, BuildKit secret, Trivy gate | 9 HIGH/CRITICAL findings remain |
 | A04 Cryptographic Failures | Yes | RS256 JWT, HMAC webhook, hashed refresh tokens | Local secret rotation only |
@@ -208,7 +225,7 @@ Recorded final results: each integration run passed 3 suites and 7 tests; E2E pa
 Positive and negative contract checks:
 
     npm run gate:contract
-    OPENAPI_CANDIDATE=fixtures/hw32/contract/invalid.yaml npm run gate:contract
+    OPENAPI_CANDIDATE=backend/fixtures/hw32/contract/invalid.yaml npm run gate:contract
 
 The valid fixture passes; invalid and breaking fixtures are expected to fail the compatibility gate. Docker Desktop is required for Testcontainers. The prior CODEX_CI environment issue is handled by workflow commands using env -u CODEX_CI. If Docker uses a non-default socket, configure Docker Desktop or export a local DOCKER_HOST in the shell; never commit a developer-specific absolute socket path.
 
@@ -233,7 +250,7 @@ Deployment code is under infra, k8s, scripts, and .github/workflows. The final r
 
 ## Reviewer runbook
 
-1. Clone and checkout course-project using the commands in Local startup.
+1. Clone the repository and check out the revision under review (the final course submission is the `course-project` branch, which uses the original root-level layout without `backend/`; the Local startup commands apply to the monorepo layout).
 2. Generate .env.compose.local and start Compose with --wait.
 3. Run API_URL=http://127.0.0.1:3300 npm run smoke:compose.
 4. Run npm run verify:compose-concurrency.

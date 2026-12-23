@@ -10,9 +10,11 @@ const CURRENT_FILE = fileURLToPath(import.meta.url);
 
 const ROOT = resolve(dirname(CURRENT_FILE), '../..');
 
-function run(command, args, env = {}) {
+const BACKEND = resolve(ROOT, 'backend');
+
+function run(command, args, env = {}, cwd = ROOT) {
   return spawnSync(command, args, {
-    cwd: ROOT,
+    cwd,
     encoding: 'utf8',
     env: {
       ...process.env,
@@ -42,35 +44,50 @@ function printFailure(name, execution) {
  * TypeScript + ESLint.
  */
 
-const typeOk = run('npx', [
-  'tsc',
-  '--noEmit',
-  '--ignoreConfig',
-  '--strict',
-  '--target',
-  'ES2022',
-  '--module',
-  'commonjs',
-  '--types',
-  'node',
-  'fixtures/hw32/types/valid.ts',
-]);
+const typeOk = run(
+  'npx',
+  [
+    'tsc',
+    '--noEmit',
+    '--ignoreConfig',
+    '--strict',
+    '--target',
+    'ES2022',
+    '--module',
+    'commonjs',
+    '--types',
+    'node',
+    'fixtures/hw32/types/valid.ts',
+  ],
+  {},
+  BACKEND,
+);
 
-const lintOk = run('npx', ['eslint', 'fixtures/hw32/types/valid.ts']);
+const lintOk = run(
+  'npx',
+  ['eslint', 'fixtures/hw32/types/valid.ts'],
+  {},
+  BACKEND,
+);
 
-const typeBroken = run('npx', [
-  'tsc',
-  '--noEmit',
-  '--ignoreConfig',
-  '--strict',
-  '--target',
-  'ES2022',
-  '--module',
-  'commonjs',
-  '--types',
-  'node',
-  'fixtures/hw32/types/broken.ts',
-]);
+const typeBroken = run(
+  'npx',
+  [
+    'tsc',
+    '--noEmit',
+    '--ignoreConfig',
+    '--strict',
+    '--target',
+    'ES2022',
+    '--module',
+    'commonjs',
+    '--types',
+    'node',
+    'fixtures/hw32/types/broken.ts',
+  ],
+  {},
+  BACKEND,
+);
 
 const typesStyleOk = statusOf(typeOk) === 0 && statusOf(lintOk) === 0 ? 0 : 1;
 
@@ -83,14 +100,14 @@ const typesStyleBroken = statusOf(typeBroken);
 
 const contractOk = run('bash', [
   'scripts/hw32/contract-gate.sh',
-  'fixtures/hw32/contract/base.yaml',
-  'fixtures/hw32/contract/valid.yaml',
+  'backend/fixtures/hw32/contract/base.yaml',
+  'backend/fixtures/hw32/contract/valid.yaml',
 ]);
 
 const contractBroken = run('bash', [
   'scripts/hw32/contract-gate.sh',
-  'fixtures/hw32/contract/base.yaml',
-  'fixtures/hw32/contract/broken.yaml',
+  'backend/fixtures/hw32/contract/base.yaml',
+  'backend/fixtures/hw32/contract/broken.yaml',
 ]);
 
 /*
@@ -98,19 +115,29 @@ const contractBroken = run('bash', [
  * Architecture dependency rules.
  */
 
-const architectureOk = run('npx', [
-  'dependency-cruise',
-  '--config',
-  'dependency-cruiser.config.mjs',
-  'fixtures/hw32/architecture/valid',
-]);
+const architectureOk = run(
+  'npx',
+  [
+    'dependency-cruise',
+    '--config',
+    'dependency-cruiser.config.mjs',
+    'fixtures/hw32/architecture/valid',
+  ],
+  {},
+  BACKEND,
+);
 
-const architectureBroken = run('npx', [
-  'dependency-cruise',
-  '--config',
-  'dependency-cruiser.config.mjs',
-  'fixtures/hw32/architecture/broken',
-]);
+const architectureBroken = run(
+  'npx',
+  [
+    'dependency-cruise',
+    '--config',
+    'dependency-cruiser.config.mjs',
+    'fixtures/hw32/architecture/broken',
+  ],
+  {},
+  BACKEND,
+);
 
 /*
  * Gate 4:
